@@ -20,6 +20,28 @@ npm run build
 
 ## Mini PC deployment
 
+Pulse binds only to `127.0.0.1:43817`. Point the Cloudflare Tunnel public hostname for `fitlogic.jamestd.co.uk` at `http://127.0.0.1:43817`. Do not use `localhost` on Windows: it can resolve to IPv6 `::1` while Pulse listens on IPv4, which produces Cloudflare 502s.
+
+### Windows always-on (no Docker)
+
+From the project folder in PowerShell:
+
+```powershell
+npm.cmd install
+npm.cmd run build
+powershell -ExecutionPolicy Bypass -File .\install-autostart.ps1
+```
+
+That installs a Scheduled Task named `PulseTrainingPlanner`. It starts Pulse when you sign in, rebuilds only if `dist/` is missing, and restarts the process if it exits. Logs go to `production-server.log`.
+
+Remove it later with:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\uninstall-autostart.ps1
+```
+
+### Docker
+
 1. Copy `.env.example` to `.env` and fill in the Firebase web-app values.
 2. Build and start the production container:
 
@@ -27,7 +49,7 @@ npm run build
 docker compose up -d --build
 ```
 
-The container binds only to `127.0.0.1:43817`; it is not exposed directly to the LAN or internet. Point a Cloudflare Tunnel public hostname at `http://127.0.0.1:43817`. `cloudflared.example.yml` is provided for locally-managed tunnels, although Cloudflare currently recommends remotely-managed tunnels for most deployments.
+The Compose service uses `restart: unless-stopped` and binds only to `127.0.0.1:43817`. `cloudflared.example.yml` is provided for locally-managed tunnels, although Cloudflare currently recommends remotely-managed tunnels for most deployments.
 
 ## Firebase
 

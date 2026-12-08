@@ -1,9 +1,12 @@
 # Cloudflare recommends a remotely-managed tunnel for most deployments.
 # If you use a locally-managed tunnel, replace the placeholders below.
+#
+# On Windows, prefer 127.0.0.1 over localhost. localhost can resolve to
+# IPv6 ::1 while Pulse only listens on IPv4 127.0.0.1, which causes 502s.
 tunnel: YOUR_TUNNEL_ID
 credentials-file: /etc/cloudflared/YOUR_TUNNEL_ID.json
 
 ingress:
-  - hostname: fitness.jamestd.co.uk
+  - hostname: fitlogic.jamestd.co.uk
     service: http://127.0.0.1:43817
   - service: http_status:404
