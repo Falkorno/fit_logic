@@ -4,12 +4,19 @@
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
-$taskName = 'PulseTrainingPlanner'
-$runner = Join-Path $projectRoot 'run-production.ps1'
-$logPath = Join-Path $projectRoot 'production-server.log'
+$webTaskName = 'PulseTrainingPlanner'
+$workerTaskName = 'PulseStravaWorker'
+$webRunner = Join-Path $projectRoot 'run-production.ps1'
+$workerRunner = Join-Path $projectRoot 'run-strava-worker.ps1'
+$webLogPath = Join-Path $projectRoot 'production-server.log'
+$workerLogPath = Join-Path $projectRoot 'strava-worker.log'
 
-if (-not (Test-Path -LiteralPath $runner)) {
-  throw "Missing $runner"
+if (-not (Test-Path -LiteralPath $webRunner)) {
+  throw "Missing $webRunner"
+}
+
+if (-not (Test-Path -LiteralPath $workerRunner)) {
+  throw "Missing $workerRunner"
 }
 
 $npm = Get-Command npm.cmd -ErrorAction SilentlyContinue
@@ -26,13 +33,17 @@ if (-not (Test-Path -LiteralPath (Join-Path $projectRoot 'dist\index.html'))) {
   }
 }
 
-$existing = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-if ($existing) {
-  Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
+foreach ($taskName in @($webTaskName, $workerTaskName)) {
+  $existing = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+  if ($existing) {
+    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
+  }
 }
 
-$argument = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}"' -f $runner
-$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $argument -WorkingDirectory $projectRoot
+$webArgument = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}"' -f $webRunner
+$workerArgument = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}"' -f $workerRunner
+$webAction = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $webArgument -WorkingDirectory $projectRoot
+$workerAction = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $workerArgument -WorkingDirectory $projectRoot
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $settings = New-ScheduledTaskSettingsSet `
   -AllowStartIfOnBatteries `
@@ -45,25 +56,44 @@ $settings = New-ScheduledTaskSettingsSet `
 $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
 
 Register-ScheduledTask `
-  -TaskName $taskName `
-  -Action $action `
+  -TaskName $webTaskName `
+  -Action $webAction `
   -Trigger $trigger `
   -Settings $settings `
   -Principal $principal `
-  -Description 'Keeps the Pulse training planner listening on 127.0.0.1:43817 for Cloudflare Tunnel.' |
+  -Description 'Keeps Pulse web app listening on 127.0.0.1:43817 for Cloudflare Tunnel.' |
   Out-Null
 
-Start-ScheduledTask -TaskName $taskName
+Register-ScheduledTask `
+  -TaskName $workerTaskName `
+  -Action $workerAction `
+  -Trigger $trigger `
+  -Settings $settings `
+  -Principal $principal `
+  -Description 'Keeps Pulse Strava worker listening on 127.0.0.1:8790 for /api/strava routes.' |
+  Out-Null
+
+Start-ScheduledTask -TaskName $webTaskName
+Start-ScheduledTask -TaskName $workerTaskName
 Start-Sleep -Seconds 3
 
 $listening = Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 43817 -State Listen -ErrorAction SilentlyContinue
 if (-not $listening) {
-  Write-Warning "Task '$taskName' was installed, but nothing is listening on 127.0.0.1:43817 yet. Check $logPath"
+  Write-Warning "Task '$webTaskName' was installed, but nothing is listening on 127.0.0.1:43817 yet. Check $webLogPath"
 } else {
-  Write-Host "Pulse is listening on 127.0.0.1:43817"
+  Write-Host "Pulse web app is listening on 127.0.0.1:43817"
 }
 
-Write-Host "Installed Scheduled Task '$taskName'."
-Write-Host 'It starts when you sign in to Windows and restarts if the process exits.'
-Write-Host 'Cloudflare Tunnel Service URL must be: http://127.0.0.1:43817'
+$workerListening = Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 8790 -State Listen -ErrorAction SilentlyContinue
+if (-not $workerListening) {
+  Write-Warning "Task '$workerTaskName' was installed, but nothing is listening on 127.0.0.1:8790 yet. Check $workerLogPath"
+} else {
+  Write-Host "Pulse Strava worker is listening on 127.0.0.1:8790"
+}
+
+Write-Host "Installed Scheduled Tasks '$webTaskName' and '$workerTaskName'."
+Write-Host 'Both start when you sign in and restart if the process exits.'
+Write-Host 'Cloudflare routes should be:'
+Write-Host '  fitlogic.jamestd.co.uk -> http://127.0.0.1:43817'
+Write-Host '  fitlogic.jamestd.co.uk/api/strava/* -> http://127.0.0.1:8790'
 Write-Host "Remove later with: powershell -ExecutionPolicy Bypass -File .\uninstall-autostart.ps1"

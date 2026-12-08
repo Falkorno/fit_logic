@@ -38,6 +38,25 @@ Terminal B (Strava bridge):
 npm run worker:dev
 ```
 
+### Windows always-on
+
+From PowerShell in the project folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install-autostart.ps1
+```
+
+This installs two scheduled tasks:
+
+- `PulseTrainingPlanner` (web app on `43817`)
+- `PulseStravaWorker` (Strava API worker on `8790`)
+
+Remove later:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\uninstall-autostart.ps1
+```
+
 ## 3) Cloudflare Tunnel routes
 
 Use two published routes in the same tunnel:
