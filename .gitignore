@@ -6,6 +6,7 @@ dist/
 *.log
 .DS_Store
 .dev.vars*
+!worker/.dev.vars.example
 .local-kv.json
 .wrangler/
 production-server.log

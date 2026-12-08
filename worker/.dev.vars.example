@@ -1,0 +1,5 @@
+APP_URL=https://fitlogic.jamestd.co.uk
+ALLOWED_ORIGINS=https://fitlogic.jamestd.co.uk,http://127.0.0.1:43817,http://localhost:43817
+STRAVA_CLIENT_ID=
+STRAVA_CLIENT_SECRET=
+STRAVA_REDIRECT_URI=https://fitlogic.jamestd.co.uk/api/strava/callback

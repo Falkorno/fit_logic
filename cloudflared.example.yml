@@ -8,5 +8,8 @@ credentials-file: /etc/cloudflared/YOUR_TUNNEL_ID.json
 
 ingress:
   - hostname: fitlogic.jamestd.co.uk
+    path: /api/strava/*
+    service: http://127.0.0.1:8790
+  - hostname: fitlogic.jamestd.co.uk
     service: http://127.0.0.1:43817
   - service: http_status:404
